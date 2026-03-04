@@ -172,10 +172,7 @@ where Q is Cochran's Q statistic and k is the number of studies.
 
 ### 4.1 Literature-Based Validation
 
-We curated a list of experimentally validated polyamine-producing microbial genera from the literature:
-- **Wolken et al. (2018):** *Escherichia coli* polyamine biosynthesis pathways
-- **Gao et al. (2019):** Gut microbiome polyamine metabolism in CRC
-- **Hanfrey et al. (2011):** Bacterial polyamine transporters and biosynthesis
+==(To be filled)==
 
 For each predicted source species, we computed **genus-level concordance**: the proportion of top-ranked species whose genus matches a known producer.
 
