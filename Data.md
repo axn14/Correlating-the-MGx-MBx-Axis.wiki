@@ -14,8 +14,8 @@ Files exceeding 90 MB are gzip-compressed (`.tsv.gz`) to comply with GitHub stor
 
 | Dataset | Disease Context | Sample Size | Reference | Notes |
 |---------|----------------|-------------|-----------|-------|
-| **YACHIDA-CRC-2019** | CRC stages 0, I/II, III/IV, healthy subjects (HS), matched polyps (MP) | ~600 | Yachida et al. (2019) *Nature Medicine* | Primary CRC cohort; used for main analyses |
-| **ERAWIJANTARI-GASTRIC-CANCER-2020** | Gastric cancer, post-gastrectomy patients | ~300 | Erawijantari et al. (2020) *Gastric Cancer* | Includes healthy controls; used for cross-cancer validation |
+| **YACHIDA-CRC-2019** | CRC stages 0, I/II, III/IV, healthy subjects (HS), matched polyps (MP) | ~300 | Yachida et al. (2019) *Nature Medicine* | Primary CRC cohort; used for main analyses |
+| **ERAWIJANTARI-GASTRIC-CANCER-2020** | Gastric cancer, post-gastrectomy patients | ~100 | Erawijantari et al. (2020) *Gastric Cancer* | Includes healthy controls; used for cross-cancer validation |
 | **SINHA_CRC_2016** | CRC vs. healthy controls | ~100 | Sinha et al. (2016) *PLoS One* | External validation cohort |
 | **Kim_adenomas_2020** | Adenoma → carcinoma progression | ~50 | Kim et al. (2020) *mBio* | Adenoma-specific validation |
 
