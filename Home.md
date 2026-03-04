@@ -13,7 +13,7 @@ Polyamines are essential metabolites implicated in cell proliferation, different
 
 <img width="1500" height="500" alt="image" src="https://github.com/user-attachments/assets/6dec4245-4a75-4f23-b612-6bac8d912821" />
 
-# Key Research Questions:
+## Key Research Questions:
 
 1. Which microbial species exhibit the strongest statistical associations with polyamine abundance across disease states?
 2. Can machine learning models accurately predict polyamine levels from species composition, and which species are the most important predictors?
