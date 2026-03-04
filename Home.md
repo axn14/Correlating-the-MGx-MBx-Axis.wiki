@@ -11,7 +11,7 @@ Polyamines are essential metabolites implicated in cell proliferation, different
 5. Meta-analysis across cohorts (DerSimonian-Laird random-effects models)
 6. Literature-based validation (known polyamine producers)
 
-<img width="2768" height="968" alt="image" src="https://github.com/user-attachments/assets/36885cab-5dfe-4a27-b05e-7bd98163eaa3" />
+<img width="2000" height="1000" alt="image" src="https://github.com/user-attachments/assets/36885cab-5dfe-4a27-b05e-7bd98163eaa3" />
 
 # Which at last brings us to the Key Research Questions:
 
