@@ -1,9 +1,6 @@
 # Methods
 
 ## Detailed Analytical Methods
-
-This section provides technical details suitable for a methods section of a research manuscript.
-
 ---
 
 ## 1. Data Acquisition and Preprocessing
