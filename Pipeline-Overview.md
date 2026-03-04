@@ -205,7 +205,7 @@ The analysis pipeline is organized into **four sequential stages**, each corresp
 
 ## Computational Environment
 
-**Language:** Python 3.8+
+**Language:** Python 3.12
 
 **Core Dependencies:**
 - Data manipulation: `pandas`, `numpy`
