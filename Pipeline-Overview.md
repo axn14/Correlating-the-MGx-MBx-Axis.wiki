@@ -6,7 +6,7 @@ The analysis pipeline is organized into **four sequential stages**, each corresp
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                     STAGE 1: PREPROCESSING                      │
-│  Load raw data → QC filtering → log transformation → PCA       │
+│  Load raw data → QC filtering → log transformation → PCA        │
 └────────────────┬────────────────────────────────────────────────┘
                  │
                  ↓
@@ -19,7 +19,7 @@ The analysis pipeline is organized into **four sequential stages**, each corresp
                  ↓
 ┌─────────────────────────────────────────────────────────────────┐
 │               STAGE 3: VALIDATED ASSOCIATIONS                   │
-│  ML regression CV → ROC-AUC classification → SHAP importance → │
+│  ML regression CV → ROC-AUC classification → SHAP importance →  │ 
 │  meta-analysis across cohorts                                   │
 └────────────────┬────────────────────────────────────────────────┘
                  │
