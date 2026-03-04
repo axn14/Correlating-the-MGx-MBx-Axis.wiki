@@ -57,7 +57,7 @@ Find all data files (Associated to CRC and otherwise) uploaded in the Data/ fold
 All code dependancies can be found in the `utils.py`.
 
 
-<img width="2768" height="968" alt="image" src="https://github.com/user-attachments/assets/061a0570-34c7-47d9-a6fe-900f9c067077" />
+<img width="2768" height="968" alt="image" src="https://github.com/user-attachments/assets/36885cab-5dfe-4a27-b05e-7bd98163eaa3" />
 
 # Which at last brings us to the Key Research Questions:
 
