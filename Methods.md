@@ -1,5 +1,3 @@
-# Methods
-
 ## Detailed Analytical Methods
 ---
 
@@ -229,3 +227,226 @@ All analyses were conducted in Python 3.8.10. Key package versions:
 - seaborn 0.11.2
 
 Random seeds were set to 42 for all stochastic procedures to ensure reproducibility. The complete analysis pipeline is version-controlled on GitHub with tagged releases corresponding to manuscript versions.
+
+---
+
+## Legacy Pipeline (Pre-NB Refactor, Archived)
+
+Detailed description of all statistical, computational, and bioinformatic methods used in the pipeline.
+
+---
+
+## 1. Upstream Processing
+
+### Taxonomic Profiling
+- **Tool:** MetaPhlAn4 (mpa_vJan21_CHOCOPhlAnSGB_202103 database)
+- **Unit:** relative abundance (proportion) per sample
+- Per-sample profiles merged with `merge_metaphlan_tables.py`
+
+### Functional Profiling
+- **Tool:** HUMAnN3
+- **Outputs:** pathway abundance tables + gene families (RPK)
+- Tables joined with `humann_join_tables`
+
+### LC-MS Feature Detection (NB00b — publication grade)
+- **FeatureFinderMetabo:** mass trace detection → isotope cluster grouping
+- **MetaboliteFeatureDeconvolution:** adduct grouping ([M+H]⁺, [M+Na]⁺, [M-H]⁻)
+- **MapAlignerPoseClustering:** RT alignment across samples using pose clustering
+- **KEGG annotation:** REST API bulk lookup; m/z tolerance ± 5 ppm; RT confirmation
+
+---
+
+## 2. Preprocessing (NB01)
+
+### Species Transformation
+Centre-log ratio (CLR):
+
+```
+CLR(x_i) = log(x_i / g(x))
+```
+
+where `g(x)` is the geometric mean of the composition vector with pseudocount 1e-6.
+
+### Metabolite Transformation
+log₁₀ with pseudocount (`+1` before log). Ensures non-negativity before transformation.
+
+### QC Filtering
+| Parameter | Value | Rationale |
+|---|---|---|
+| Species prevalence | ≥ 10% of samples | Remove rare/noisy features |
+| Metabolite prevalence | ≥ 10% of samples | Remove rare/noisy features |
+| Variance filter | Bottom 10% removed | Remove near-zero variance features |
+
+### Metadata Harmonisation
+| Column | Values | Description |
+|---|---|---|
+| `Stage.6` | Healthy, Stage_0, HS, Stage_I_II, Stage_III_IV, MP | 6-level ordinal CRC staging |
+| `Stage.3Group` | Healthy, Early_CRC, Advanced_CRC | 3-group simplified staging |
+| `Stage.Num` | 0–5 | Integer encoding for regression |
+
+---
+
+## 3. Differential Abundance (NB02)
+
+- **Test:** Mann-Whitney U (two-sided; non-parametric, no normality assumption)
+- **Multiple testing correction:** Benjamini-Hochberg; significance threshold FDR < 0.05
+- **Comparisons:** per dataset across the configured case/control pairs in `utils.COMPARISONS`
+- **Effect size:** rank-biserial correlation r = 1 − 2U / (n₁ × n₂)
+
+---
+
+## 4. Correlation Analysis (NB02)
+
+### Spearman Correlation
+Vectorised implementation via rank-matrix multiplication (≈100× faster than nested loops):
+
+```python
+def spearman_correlation_matrix(species_df, metabolite_df):
+    R_sp = rankdata(species_df, axis=0)
+    R_mt = rankdata(metabolite_df, axis=0)
+    # Pearson on ranks = Spearman
+    corr = np.corrcoef(R_sp.T, R_mt.T)[...]
+```
+
+### Partial Correlations
+Confounder regression: age, BMI, sex residuals regressed out via OLS before computing Spearman ρ.
+
+### Multiple Testing
+BH correction applied after |ρ| ≥ `MIN_CORR` pre-filter. The pre-filter changes the effective denominator — this is documented in methods and uses a conservative threshold.
+
+---
+
+## 5. Beta Diversity & PERMANOVA (NB02, NB05)
+
+- **Distance metric:** Aitchison distance (Euclidean on CLR-transformed compositions)
+- **PERMANOVA:** `scikit-bio` `DistanceMatrix` + `permanova()`, 999 permutations
+- **PCoA:** principal coordinates decomposition of Aitchison distance matrix
+
+---
+
+## 6. Machine Learning (NB03)
+
+### Model Suite
+| Model | Library | SHAP Method |
+|---|---|---|
+| XGBoost | `xgboost` | TreeExplainer |
+| LightGBM | `lightgbm` | TreeExplainer |
+| ElasticNet | `sklearn` | LinearExplainer (on scaled features) |
+| SVR (RBF) | `sklearn` | KernelExplainer (50 bg, 100 test — approximation) |
+| Random Forest | `sklearn` | TreeExplainer |
+
+### Cross-Validation
+- **Within-cohort:** 10-fold StratifiedKFold (stratified on `Stage.3Group`)
+- **LODO:** LeaveOneGroupOut across available cohorts (YACHIDA + KONG + SINHA_V + BORENSTEIN)
+- NaN `Stage.3Group` labels excluded before CV split; effective sample size reported
+
+### SHAP Producer Tables
+Mean |SHAP| across all folds and test samples. Species with SHAP > 0 across all models are retained as producer candidates. Saved to `shap_producer_candidates.csv`.
+
+### Metrics
+- R² (coefficient of determination)
+- Spearman ρ (rank correlation between predicted and true)
+- RMSE (root mean square error)
+
+---
+
+## 7. MOFA+ / Ordinal Regression (NB04)
+
+### MOFA+
+- Library: `mofapy2` (pinned ≥ 0.7.0)
+- API guard: `inspect.signature` version check for `set_data_matrix`
+- Fallback: `TruncatedSVD` when `mofapy2` is unavailable (handles negative CLR values; NMF does not)
+
+### Ordinal Regression
+- Model: `statsmodels.miscmodels.ordinal_model.OrderedModel` (proportional-odds / cumulative logit)
+- Variance metric: McFadden's pseudo-R² = 1 − LL_full / LL_null (floored at 0.0 for numerical stability)
+- Replaces: Spearman ρ² on integer `Stage.Num` (which incorrectly treats ordinal data as continuous)
+
+---
+
+## 8. Causal Mediation (NB05)
+
+### Bootstrap ACME
+```
+ACME = a × b    (product of coefficients)
+Total = c        (species → metabolite direct + mediated)
+```
+
+- 1000-iteration percentile bootstrap (95% CI)
+- 500-permutation non-parametric p-values
+- BH correction across all tested mediation pairs
+- Forest plot: point estimate + 95% CI error bars
+
+---
+
+## 9. GutSMASH Benchmarking (NB06)
+
+### BGC Matching
+- GutSMASH predicts biosynthetic gene clusters (BGCs) from genome sequences
+- Genus-level matching against SHAP-predicted producer genera
+- Match levels: `species` (1.0) / `genus` (0.5) / `novel` (0.0)
+
+### KEGG → GutSMASH Mapping
+85+ KEGG compound IDs mapped to 20+ BGC metabolite classes. Key mappings:
+- Polyamines: `C00134→Putrescine`, `C01672→Cadaverine`, `C00315→Spermidine`
+- SCFAs: `C00246→SCFA_Butyrate`, `C00163→SCFA_Propionate`
+- Bile acids: `C05122→BileAcid_BSH`, `C04515→Secondary_BA`
+- Indoles: `C00463→Indole`, `C10434→Indole` (3-indoxyl sulfate)
+- New classes (2026-04-18): `BranchedChainAA`, `SCFA_Lactate`, `SCFA_Formate`, `Urea`, `TMAO_Choline`, `Purine_Catabolism`, `Vitamin_Riboflavin`, `Vitamin_B6`, `MCFA`, `PhenylamineFerm`, `GlucuronideBioT`
+
+### Literature Evidence Tiers
+Automated PubMed E-utilities mining (5 query types per pair):
+
+| Tier | Label | PubMed Query |
+|---|---|---|
+| 0 | No evidence | 0 results across all query types |
+| 1 | Bioinformatic | ≥1 genomic/prediction paper |
+| 2 | In vitro | ≥1 pure culture/fermentation paper |
+| 3 | In vivo | ≥1 germ-free mouse/colonisation paper |
+| 4 | Clinical | ≥1 human CRC cohort paper |
+
+**Composite score:** `SHAP_importance × (1 + tier / 4)`
+
+Cache: `Results/tables/literature_evidence_cache.json`
+NCBI contact email: `andnair@gmail.com` (rate limit: 3 req/s)
+
+---
+
+## 10. MICOM Mechanistic Flux (NB09)
+
+### Community Model Construction
+- Database: AGORA103 (Heinken et al. 2023, 7,302 human gut microorganisms)
+- Abundance-weighted community models per sample via `micom.workflows.build()`
+- AGORA103 covers ~6,000 named cultured species; MetaPhlAn4/GTDB includes ~57,000 genome bins
+
+### Growth Optimisation
+- **Cooperative tradeoff:** λ = 0.5 (fixed; QP optimisation requires commercial solver)
+  - Reference: Diener et al. 2020, *mSystems* — recommended default for shotgun metagenomics
+- **Linearised L1 norm:** replaces original L2 (quadratic) objective; GLPK-compatible
+- **Timeout:** 60 s per LP solve (GLPK returns FEASIBLE sub-optimal solution on timeout)
+
+### Exchange Flux Interpretation
+- `strategy="none"`: LP-feasible but non-unique flux distributions
+- **Direction is reliable:** positive flux = excretion from community
+- **Absolute magnitude is not reliable:** interpret as relative indicator only
+- For publication: label as "predicted excretion flux (LP-feasible solution)"
+
+### Coverage Limitation
+AGORA103 matched ~30% of Yachida community samples by relative abundance. The remaining ~70% (novel GTDB genome bins not in AGORA103) is unmodelled. Results should be interpreted within the covered fraction.
+
+---
+
+## Key Parameters Summary
+
+| Parameter | Value | Location |
+|---|---|---|
+| Prevalence filter | ≥ 10% | NB01, `utils.SPECIES_PREVALENCE` |
+| FDR threshold | 0.05 | NB02, `utils.FDR_THRESHOLD` |
+| Min Spearman \|ρ\| | 0.10 | NB02, `utils.MIN_CORR` |
+| CV folds | 10 | NB03 |
+| SHAP background (KernelExplainer) | 50 samples | NB03 |
+| Bootstrap iterations | 1000 | NB05, `utils.bootstrap_mediation` |
+| Permutation iterations | 500 | NB05, `utils.bootstrap_mediation` |
+| MICOM tradeoff λ | 0.5 | NB09 |
+| MICOM LP timeout | 60 s | NB09 `grow.py` |
+| PubMed rate limit | ≤3 req/s | NB06 |

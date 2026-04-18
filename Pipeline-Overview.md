@@ -1,5 +1,3 @@
-# Pipeline Overview
-
 ## Computational Workflow
 
 The analysis pipeline is organized into **four sequential stages**, each corresponding to a subdirectory in `Code/`. Each stage contains multiple numbered scripts (e.g., `01_load_data.py`, `02_filter_features.py`) that execute specific analytical tasks. The pipeline follows a progressive refinement strategy: broad exploratory analyses → hypothesis generation → statistical validation → mechanistic attribution.
@@ -218,4 +216,246 @@ The analysis pipeline is organized into **four sequential stages**, each corresp
 **Installation:**
 ```bash
 pip install -r requirements.txt
+```
+
+---
+
+## Legacy Pipeline (Pre-NB Refactor, Archived)
+
+The analysis pipeline consists of 11 Jupyter notebooks (NB00–NB09) that run sequentially, each producing pickle or CSV intermediates consumed by downstream notebooks.
+
+---
+
+## Data Flow
+
+```
+Raw sequencing reads (.fastq)      Raw LC-MS data (.mzML)
+          │                                  │
+          ▼                                  ▼
+   NB00: Upstream processing          NB00b: pyOpenMS LC-MS
+   (fastp → MetaPhlAn4                (FeatureFinderMetabo
+    → HUMAnN3 profiling)               → adduct grouping
+                                        → RT alignment)
+          │                                  │
+          └──────────────┬───────────────────┘
+                         ▼
+              NB01: Preprocessing
+              ┌─────────────────────────────────┐
+              │ Species: CLR transform           │
+              │ Metabolites: log₁₀ transform     │
+              │ QC: prevalence ≥10%, variance    │
+              │ Duplicate detection & removal    │
+              │ Output: preprocessed_data.pkl    │
+              └────────────┬────────────────────┘
+                           │
+              ┌────────────┴────────────┐
+              ▼                         ▼
+    NB02: Association Analysis    NB03: ML Benchmarking
+    (DA, correlations,            (XGBoost, LightGBM,
+     stage-stratified,             ElasticNet, SVR, RF
+     co-abundance,                 SHAP, LODO CV
+     PERMANOVA)                    Output: ml_results.pkl)
+              │                         │
+              ▼                         ▼
+    NB04: Multivariate           NB05: Mediation Network
+    Trajectory                   (Bipartite network,
+    (MOFA+, FDA,                  bootstrap ACME,
+     ordinal regression,          PERMANOVA,
+     MP recovery arc)             centrality)
+              │
+              ├─────────────────────────────────┐
+              ▼                                 ▼
+    NB06: GutSMASH                    NB07: Advanced
+    Benchmarking                      Evidence Integration
+    (BGC capacity,                    (Multi-source scoring,
+     literature tiers,                 cross-notebook synthesis)
+     novel candidates,
+     Holy Trinity fig)
+              │
+              ▼
+    NB08: Source Attribution
+    (Generalised species-to-
+     metabolite attribution)
+              │
+              ▼
+    NB09: Mechanistic Flux
+    (MICOM FBA, AGORA103,
+     cooperative tradeoff,
+     excretion flux atlas)
+```
+
+---
+
+## Notebook Descriptions
+
+### NB00 — Upstream Raw Processing
+**File:** `00_upstream_pipeline.ipynb`
+
+Covers the full raw read → processed feature table workflow:
+- SRA download via `fasterq-dump` (ThreadPoolExecutor, parallel)
+- fastp QC/trimming + MultiQC aggregation
+- MetaPhlAn4 per-sample profiling + `merge_metaphlan_tables.py`
+- HUMAnN3 pathway profiling + `humann_join_tables`
+- mzML parsing (pyteomics primary, pymzml fallback) — top 50 peaks/scan
+- Feature alignment: greedy m/z ± 0.01 Da + RT ± 30 s binning
+- KEGG REST API bulk annotation
+
+**Requires:** Linux/WSL (fastp, MetaPhlAn4, HUMAnN3 are bioconda packages)
+
+---
+
+### NB00b — pyOpenMS LC-MS Pipeline
+**File:** `00b_lcms_pyopenms.ipynb`
+
+Publication-grade LC-MS feature detection replacing the greedy binning in NB00:
+- `FeatureFinderMetabo` (mass trace → isotope cluster detection)
+- `MetaboliteFeatureDeconvolution` (adduct grouping: [M+H]+, [M+Na]+, [M-H]−)
+- `MapAlignerPoseClustering` (RT alignment across samples)
+- Output format: drop-in replacement for `{DATASET} mtb.tsv`
+
+---
+
+### NB01 — Preprocessing & Normalisation
+**File:** `01_preprocessing.ipynb`
+
+- Loads all cohort datasets via `load_all_datasets()` from `utils.py`
+- Detects and removes ERAWIJANTARI–YACHIDA duplicate samples
+- Harmonises metadata: `study_group`, `Stage.6`, `Stage.3Group`, `Stage.Num`
+- QC filtering: prevalence ≥ 10%, variance bottom 10% removed per dataset
+- **Species:** CLR transform with Aitchison pseudocount
+- **Metabolites:** log₁₀ transform; KEGG ID → name resolution
+- PCA visualisation for QC (boolean mask approach)
+- **Output:** `Results/intermediate/preprocessed_data.pkl`
+
+---
+
+### NB02 — Association Analysis
+**File:** `02_association_analysis.ipynb`
+
+- Differential abundance: Mann-Whitney U + Benjamini-Hochberg (FDR < 0.05)
+- Volcano plots with non-overlapping text annotation
+- Vectorised Spearman correlation matrix (all species × all metabolites)
+- Partial correlations with age/BMI/sex residual regression
+- Stage-stratified correlations: Healthy / Early_CRC / Advanced_CRC
+- Species co-abundance matrix (|ρ| ≥ 0.20)
+- Hub species identification (≥ 3 metabolite edges)
+- Aitchison PCoA + PERMANOVA (999 permutations)
+- Kim adenomas replication block (adenoma ≈ Early_CRC validation)
+- **Output:** `Results/intermediate/analysis_results.pkl`
+
+---
+
+### NB03 — ML Benchmarking
+**File:** `03_ml_benchmarking.ipynb`
+
+- Target selection: top 15 dysregulated metabolites (early + advanced, |r| sorted)
+- Feature matrix: species CLR + clinical covariates (Age, BMI, Sex, Alcohol, Tumour location)
+- 5 models benchmarked per metabolite:
+  - XGBoost (TreeExplainer)
+  - LightGBM (TreeExplainer)
+  - ElasticNet (LinearExplainer on scaled features)
+  - SVR RBF kernel (KernelExplainer, 50 bg / 100 test — approximation)
+  - Random Forest (TreeExplainer)
+- 10-fold stratified CV (stratified on `Stage.3Group`)
+- Metrics: R², Spearman ρ, RMSE per model × metabolite
+- SHAP: mean |SHAP| producer tables per metabolite
+- LODO: LeaveOneGroupOut when ≥ 2 cohorts available
+- **Outputs:** `Results/intermediate/ml_results.pkl`, `shap_producer_candidates.csv`
+
+---
+
+### NB04 — MOFA+ / FDA / Trajectory
+**File:** `04_mofa_fda_trajectory.ipynb`
+
+- MOFA+ factorisation (`mofapy2` or TruncatedSVD fallback)
+- Factor–stage association: Kruskal-Wallis + BH correction
+- Top feature loadings heatmap per CRC-associated factor
+- Fisher's Discriminant Analysis: 10-fold CV balanced accuracy (3-group)
+- **Ordinal regression:** `statsmodels` OrderedModel (proportional-odds logit); McFadden pseudo-R²
+- General metabolite trajectory across 6 CRC stages (mean ± IQR ribbon)
+- **MP recovery arc:** metachronous polyp post-resection trajectory (orange arc)
+- **Output:** `Results/intermediate/mofa_results.pkl`
+
+---
+
+### NB05 — Mediation & Pathway Network
+**File:** `05_mediation_network.ipynb`
+
+- Bipartite species–metabolite network from partial-correlation pairs
+- Hub species/metabolites ranked by degree and betweenness centrality
+- Spring-layout network visualisation
+- KEGG REST API pathway annotation (PATHWAY → name)
+- **PERMANOVA** beta diversity significance (scikit-bio, Aitchison distance, 999 permutations)
+- **Bootstrap mediation:** 1000-iteration percentile CI ACME + 500-permutation p-values; BH correction
+- Mediation ACME forest plot with 95% CI error bars
+- Network centrality scatter (degree vs betweenness)
+- **Output:** `Results/intermediate/mediation_results.pkl`
+
+---
+
+### NB06 — GutSMASH Benchmarking
+**File:** `06_gutsmash_benchmarking.ipynb`
+
+- GutSMASH automated runner: BGC cluster detection per genome (subprocess, 30-min timeout)
+- **KEGG mapping:** 85+ KEGG IDs → 20+ GutSMASH metabolite classes (coverage: ~43% of SHAP targets)
+- **Scope classification:**
+  - `gutsmash_relevant` — maps to a BGC class
+  - `primary_metabolism` — central metabolic intermediate (NAD+, TCA, G6P) — correctly excluded
+  - `no_kegg_id` — name-based fallback via `NAME_TO_GUTSMASH`
+  - `unmapped` — KEGG ID present but not yet mapped
+- Novel candidates: SHAP+ / GutSMASH− species flagged with Tier 0–4 literature evidence
+- **PubMed mining:** automated E-utilities API; 5 query types per (genus, metabolite) pair; cached to JSON
+- **Literature tiers:** 0 None / 1 Bioinformatic / 2 In vitro / 3 In vivo / 4 Clinical
+- **Composite score:** SHAP importance × (1 + tier / 4)
+- **New visualisations (cells 12–17):**
+  - Continuous SHAP × GutSMASH confidence scatter + stacked genus bar
+  - Species × GutSMASH metabolite class heatmap (producer catalogue)
+  - Bipartite genus ↔ metabolite class network
+  - Literature evidence tier heatmap (paper counts)
+  - Novel candidate forest plot (ranked by composite score)
+  - **Holy Trinity figure** (SHAP / GutSMASH / MICOM per metabolite)
+- **Output:** `literature_evidence_scores.csv`, `novel_producer_candidates.csv`
+
+---
+
+### NB07 — Advanced Evidence Integration
+**File:** `07_advanced_evidence_integration.ipynb`
+
+Multi-source evidence scoring and cross-notebook synthesis combining outputs from NB02–NB06 into integrated producer rankings.
+
+---
+
+### NB08 — Generalised Metabolite Source Attribution
+**File:** `08_general_metabolite_source_attribution.ipynb`
+
+Generalised framework for attributing metabolite signals to specific microbial species, extending the SHAP-based producer identification to the full metabolite set.
+
+---
+
+### NB09 — Mechanistic Flux (MICOM)
+**File:** `09_mechanistic_flux_micom.ipynb`
+
+- Species relative abundances → AGORA103 community metabolic models → metabolite exchange fluxes
+- `micom.workflows.build()`: constructs per-sample community models from AGORA103 database
+- **Cooperative tradeoff:** λ = 0.5 (recommended default for shotgun metagenomics; Diener et al. 2020)
+- Linearised L1 norm (GLPK-compatible; QP-capable solver not required)
+- `strategy="none"`: LP-feasible flux distributions — direction (excretion = positive) is reliable; absolute magnitudes are indicative only
+- **SHAP cross-reference:** KEGG-level metabolite overlap; genus-level producer confirmation
+- **Heatmap atlas:**
+  - Sample × metabolite (ClusterGrid, Ward column clustering, stage row colours)
+  - Stage × metabolite (absolute mean log-flux + Z-score deviation panels)
+  - Top-30 producer species × metabolites
+- **Coverage note:** AGORA103 covers ~6,000 cultured species; ~70% of the MetaPhlAn4/GTDB community (by abundance) is unmodelled — interpret fluxes in context of covered fraction only
+- **Outputs:** `growth_results_all.pkl`, `micom_flux_summary_staged.csv`
+
+---
+
+## Inter-Notebook Dependencies
+
+```
+NB01 → preprocessed_data.pkl  → NB02, NB03, NB04, NB05
+NB03 → ml_results.pkl         → NB06, NB07, NB08, NB09
+     → shap_producer_candidates.csv → NB06, NB09
+NB09 → micom_flux_summary_staged.csv → NB06 cell-17 (Holy Trinity panel ③)
+NB06 → shap_gutsmash_crossref.csv    → NB07
 ```
