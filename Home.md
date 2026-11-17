@@ -1,87 +1,27 @@
-# CRC Gut Microbiome–Metabolome Study — Wiki
+# Microbial sources of CRC-associated faecal metabolites
 
-Welcome to the project wiki for the **CRC Gut Microbiome–Metabolome Integration Study**.
+This wiki documents version 2.0 of the analysis. Pages marked "v1.0-thesis" describe the
+earlier pipeline and are kept for reference only.
 
-This pipeline identifies microbial sources of disease-associated metabolites across colorectal cancer (CRC) progression using a multi-evidence framework combining ML-derived importance scores, genomic BGC capacity, and constraint-based metabolic flux modelling.
+The question is which gut bacteria produce the faecal metabolites that distinguish colorectal
+cancer (CRC) from health. The data are public: 277 paired faecal metagenomes and metabolomes
+from Yachida et al. (2019) for discovery, and 42 post-gastrectomy samples from Erawijantari
+et al. (2020), on the same metabolomics platform, for replication.
 
----
+## Pages
 
-## Quick Navigation
-
-| Page | Contents |
+| Page | What it covers |
 |---|---|
-| [[Pipeline Overview]] | Full 10-notebook pipeline with data flow diagram |
-| [[Methods]] | Statistical methods, ML models, GutSMASH, MICOM |
-| [[Results]] | Key findings: dysregulated metabolites, SHAP producers, Holy Trinity |
-| [[Installation]] | Environment setup, dependencies, data placement |
-| [[Data Sources]] | Cohort descriptions, KEGG annotation, AGORA103 |
+| [[What changed in v2.0]] | Why v2 replaces the thesis pipeline, and which earlier results no longer hold |
+| [[Evidence classes]] | The five independence classes, the tier rule and the gates |
+| [[Key results]] | The v2 numbers |
+| [[Pipeline Overview]], [[Methods]], [[Evidence Streams]], [[Data Sources]], [[Installation]] | v1.0-thesis documentation, kept for reference |
 
----
+## The answer in brief
 
-## The Holy Trinity Framework
-
-The central analytical strategy cross-validates microbial producer candidates across three independent lines of evidence:
-
-```
-① SHAP (NB03)           — Statistical: ML feature importance across 5 models
-        +
-② GutSMASH (NB06)       — Genomic: BGC-predicted metabolic capacity per genome
-        +
-③ MICOM Flux (NB09)     — Mechanistic: community FBA excretion flux at species level
-        =
-  High-confidence microbial producer candidates
-```
-
-A candidate that is SHAP-significant, BGC-confirmed, **and** shows excretion flux in the community model is treated as strongly supported. Novel candidates (SHAP+ / GutSMASH−) are ranked by a composite score incorporating automated PubMed literature evidence (Tier 0–4).
-
----
-
-## Primary Cohort
-
-**Yachida et al. 2019** (*Nature Medicine*) — 347 stool samples from a Japanese CRC cohort:
-
-| Stage | Group | Description |
-|---|---|---|
-| Healthy | Control | No lesions |
-| Stage 0 | Early_CRC | Intramucosal carcinoma |
-| HS | Early_CRC | High-grade adenoma |
-| Stage I/II | Advanced_CRC | Invasive CRC, early stages |
-| Stage III/IV | Advanced_CRC | Invasive CRC, advanced stages |
-| MP | Recovery | Metachronous polyp (post-resection) |
-
----
-
-## Repository Structure
-
-```
-Notebooks/     11 analysis notebooks (NB00–NB09)
-utils.py       Shared helper functions and constants
-requirements.txt / environment.yml   Dependencies
-Code/          Legacy per-step Python scripts (archived)
-```
-
-See the [[Pipeline Overview]] page for notebook-by-notebook descriptions.
-
----
-
-Welcome to the Correlating-metabolomics-to-microbial-sources wiki!
-
-## Scientific Rationale
-
-Polyamines are essential metabolites implicated in cell proliferation, differentiation, and tumor progression. While both host and microbial cells produce polyamines, the relative contribution of gut microbiota to the fecal polyamine pool—and how this shifts during colorectal carcinogenesis—remains poorly characterized. This project employs a multi-cohort, multi-omic approach combining:
-
-1. Species-level metagenomic profiling (GTDB taxonomy)
-2. Untargeted metabolomics (KEGG-annotated metabolite abundances)
-3. Statistical association mapping (Spearman correlations, partial correlations, network analysis)
-4. Machine learning classification and regression (Random Forest, XGBoost, SHAP feature importance)
-5. Meta-analysis across cohorts (DerSimonian-Laird random-effects models)
-6. Literature-based validation (known polyamine producers)
-
-<img width="1500" height="500" alt="image" src="https://github.com/user-attachments/assets/6dec4245-4a75-4f23-b612-6bac8d912821" />
-
-## Key Research Questions:
-
-1. Which microbial species exhibit the strongest statistical associations with polyamine abundance across disease states?
-2. Can machine learning models accurately predict polyamine levels from species composition, and which species are the most important predictors?
-3. Can identified microbial-polyamine associations replicate across independent cohorts?
-4. Which species are the most likely biosynthetic sources of each polyamine and do those assignments align with known polyamine producing taxas from existing literature?
+Counting each class of evidence once, 82 of 4,293 species–metabolite pairs reach the
+Supported tier or better. A permutation null expects about 45 by chance. For the 30
+CRC-associated metabolites, Supported links do not exceed chance. The standard does recover
+known producers where gene evidence points at a single species: *Ruminococcus gnavus* and
+tryptamine, and *Veillonella atypica* and putrescine. The rules for all of this are in
+`v2/CONTRACTS.md`. Each one was committed before the results it governs.

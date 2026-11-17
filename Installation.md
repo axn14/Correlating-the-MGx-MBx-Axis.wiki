@@ -1,3 +1,5 @@
+> This page documents the earlier pipeline (tag `v1.0-thesis`). Its results are superseded; see [[What changed in v2.0]].
+
 # Installation
 
 Complete installation guide for the CRC gut microbiome–metabolome analysis pipeline.

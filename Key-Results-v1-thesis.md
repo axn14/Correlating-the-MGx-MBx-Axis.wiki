@@ -1,3 +1,5 @@
+> This page documents the earlier pipeline (tag `v1.0-thesis`). Its results are superseded; see [[What changed in v2.0]].
+
 # Key Results Summary
 
 Quantitative results from the full nine-notebook pipeline applied to the YACHIDA-CRC-2019 cohort.

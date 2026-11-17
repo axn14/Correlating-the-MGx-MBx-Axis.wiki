@@ -1,3 +1,5 @@
+> This page documents the earlier pipeline (tag `v1.0-thesis`). Its results are superseded; see [[What changed in v2.0]].
+
 # Evidence Streams (E1–E9) Reference
 
 The nine-stream evidence scoring matrix integrates orthogonal lines of statistical and mechanistic evidence to identify high-confidence microbial producer candidates for CRC-associated metabolites. Each stream contributes 0 or 1 point to the total score (max = 9).

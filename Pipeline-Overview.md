@@ -1,3 +1,5 @@
+> This page documents the earlier pipeline (tag `v1.0-thesis`). Its results are superseded; see [[What changed in v2.0]].
+
 ## Computational Workflow
 
 The analysis pipeline is organized into **four sequential stages**, each corresponding to a subdirectory in `Code/`. Each stage contains multiple numbered scripts (e.g., `01_load_data.py`, `02_filter_features.py`) that execute specific analytical tasks. The pipeline follows a progressive refinement strategy: broad exploratory analyses → hypothesis generation → statistical validation → mechanistic attribution.
